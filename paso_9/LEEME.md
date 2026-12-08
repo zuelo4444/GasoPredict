@@ -2,10 +2,15 @@
 
 ## Objetivo
 
-La propuesta preveía preparar los datos con PySpark. Este paso calcula con Apache Spark las agregaciones del cuadro de mando y comprueba que coinciden con las que generó DuckDB en el paso 7:
+La propuesta preveía preparar los datos con PySpark: unificar formatos, revisar registros incompletos, identificar precios incorrectos y organizar la información por días, provincias y marcas. spark.py hace las tres cosas sobre el histórico completo:
+
+1. **Unificar formatos.** El Parquet guarda todo como texto. La fecha pasa a tipo fecha, las coordenadas y el precio a número, y el rótulo a mayúsculas sin espacios sobrantes.
+2. **Revisar la calidad** de los 30 millones de registros (calidad.csv): campos vacíos, coordenadas vacías o fuera de España, registros duplicados (misma fecha, estación y producto), gasolinas y gasóleos fuera de 0,50–3,00 €/l y precios que se alejan más de un 30 % de la mediana nacional de ese día y producto. Las 25 desviaciones mayores se guardan en anomalos_muestra.csv.
+3. **Agregar por días, provincias y marcas** y comprobar que el resultado coincide con el que generó DuckDB en el paso 7:
 
 - La mediana y la media mensual por provincia y carburante, y el número de estaciones distintas (paso_7/tableau/provincias_mensual.csv).
 - La mediana y los percentiles 10 y 90 diarios nacionales (paso_7/datos/nacional.csv).
+- La mediana y la media mensual de las 12 marcas con más estaciones (paso_7/tableau/marcas_mensual.csv).
 
 Se usan la gasolina 95 E5 y el gasóleo A de venta pública. La mediana se calcula con percentile(), la función exacta de Spark, que interpola igual que quantile_cont de DuckDB.
 

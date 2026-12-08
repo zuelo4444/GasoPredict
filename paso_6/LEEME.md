@@ -17,7 +17,7 @@ La separación contempla los siete días de adelanto. La primera emisión de pru
 
 HistGradientBoostingRegressor estima el cambio en céntimos por litro. Sus entradas son el último precio de la estación, la diferencia respecto a la mediana nacional, el día de la semana y los cambios a 1, 2, 3, 7, 14 y 28 días. Para cada plazo se calculan el cambio de la estación y de la mediana nacional, y las fracciones de estaciones cuyo precio subió o bajó entre las dos fechas. Los retardos se calculan por día natural. Los huecos se conservan como valores ausentes.
 
-Se probaron árboles de hasta 7 y 15 hojas, pérdida absoluta y 100 iteraciones. Se compararon tres pesos para la corrección del modelo: 0, 0,5 y 1. Un peso de 0 conserva el último precio conocido. Se seleccionó la combinación de menor MAE en validación y se usó el RMSE como desempate. El mejor modelo puro en validación tenía 7 hojas. En la prueba se informan por separado la referencia, ese modelo puro y la estrategia seleccionada. No se han incorporado cotizaciones del Brent ni entrenado la LSTM en esta entrega.
+Se probaron árboles de hasta 7 y 15 hojas, pérdida absoluta y 100 iteraciones. Se compararon tres pesos para la corrección del modelo: 0, 0,5 y 1. Un peso de 0 conserva el último precio conocido. Se seleccionó la combinación de menor MAE en validación y se usó el RMSE como desempate. El mejor modelo puro en validación tenía 7 hojas. En la prueba se informan por separado la referencia, ese modelo puro y la estrategia seleccionada. La incorporación del Brent se evalúa en el paso 8. La LSTM no se entrenó: queda como vía futura.
 
 ## Reproducción
 

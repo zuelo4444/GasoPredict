@@ -24,6 +24,6 @@ Fuente nacional: Ministerio para la Transición Ecológica y el Reto Demográfic
 
 El CSV del piloto contiene 31 precios de gasolina 95 E5 de la estación 4669. Utiliza varias fechas de partida para una misma estación. La comparación nacional utiliza una fecha de partida y muchas estaciones. [Fuente del piloto](https://encuentratugasolinera.com/gasolineras/estaciones/4669).
 
-## Continuación según la propuesta aprobada
+## Continuación
 
-El histórico objetivo cubre al menos dos años. El siguiente paso consiste en cargarlo en PostgreSQL y documentar días, estaciones, productos y valores ausentes antes de preparar los datos con PySpark y Parquet. Para comparar la referencia con HistGradientBoostingRegressor y LSTM se separarán entrenamiento y prueba por fecha. El Brent se puede ensayar como variable adicional usando únicamente cotizaciones conocidas al emitir cada predicción. Los resultados alimentarán el mapa de Streamlit/Folium y el cuadro de mando en Tableau.
+Los pasos siguientes están en las carpetas paso_4 a paso_10, cada una con su LEEME.md. README.md resume el proyecto completo y enlaza la aplicación web, el cuadro de mando y el repositorio.

@@ -1,8 +1,10 @@
-"""Agregaciones del cuadro de mando calculadas con Apache Spark y contrastadas con DuckDB.
+"""Preparación de los datos con Apache Spark: calidad del histórico y agregaciones del cuadro de mando.
 
-Lee los 30 millones de precios del histórico Parquet (paso 4) con PySpark, calcula la mediana
-mensual por provincia y la mediana diaria nacional, y compara el resultado con los CSV que
-generó DuckDB en el paso 7.
+Lee los 30 millones de precios del histórico Parquet (paso 4) con PySpark y:
+1. Revisa la calidad de los datos: campos vacíos, coordenadas no válidas, registros duplicados,
+   precios fuera de rango y precios anómalos respecto a la mediana del día.
+2. Calcula las agregaciones del cuadro de mando por días, provincias y marcas.
+3. Comprueba que las agregaciones coinciden con las que generó DuckDB en el paso 7.
 
 Ejecutar desde la carpeta GasoPredict:  python paso_9/spark.py
 En Windows, Spark necesita los binarios nativos de Hadoop (winutils.exe y hadoop.dll); por eso se
@@ -27,10 +29,18 @@ BASE = Path(__file__).resolve().parent
 RAIZ = BASE.parent
 PARQUET = RAIZ / "paso_4" / "parquet"
 CARBURANTES = ["Gasolina 95 E5", "Gasoleo A"]
-CLAVES = {"provincias": ["mes", "provincia", "carburante"], "nacional": ["fecha", "carburante"]}
+MARCAS = 12
+CLAVES = {"provincias": ["mes", "provincia", "carburante"], "nacional": ["fecha", "carburante"],
+          "marcas": ["mes", "marca", "carburante"]}
 REFERENCIA = {"provincias": RAIZ / "paso_7/tableau/provincias_mensual.csv",
-              "nacional": RAIZ / "paso_7/datos/nacional.csv"}
+              "nacional": RAIZ / "paso_7/datos/nacional.csv",
+              "marcas": RAIZ / "paso_7/tableau/marcas_mensual.csv"}
 TOLERANCIA = 1e-9
+# Criterios de calidad para gasolinas y gasóleos (euros por litro).
+PRECIO_MIN, PRECIO_MAX = 0.5, 3.0
+DESVIACION_MAX = 0.30  # 30 % por encima o por debajo de la mediana nacional del día
+LATITUD = (27.5, 44.0)
+LONGITUD = (-18.5, 4.5)
 
 
 def sesion():
@@ -42,16 +52,62 @@ def sesion():
 
 
 def leer(spark):
-    """El Parquet guarda texto; aquí se convierten la fecha y el precio."""
+    """El Parquet guarda texto; aquí se unifican los tipos de fecha, coordenadas y precio."""
     return spark.read.parquet(str(PARQUET)).select(
-        F.to_date("fecha").alias("fecha"), "ideess", "provincia", "carburante", "tipo_venta",
+        F.to_date("fecha").alias("fecha"), "ideess",
+        F.upper(F.trim("rotulo")).alias("rotulo"), "provincia", "municipio",
+        F.col("latitud").cast("double").alias("latitud"),
+        F.col("longitud").cast("double").alias("longitud"),
+        "tipo_venta", "carburante",
         F.col("precio_publicado").cast("double").alias("precio"))
+
+
+def vacio(columna):
+    return F.col(columna).isNull() | (F.trim(F.col(columna).cast("string")) == "")
+
+
+def calidad(precios):
+    """Indicadores de calidad del histórico completo, todos los productos incluidos."""
+    liquido = F.col("carburante").startswith("Gasolina") | F.col("carburante").startswith("Gasoleo")
+    fuera_espana = ~(F.col("latitud").between(*LATITUD) & F.col("longitud").between(*LONGITUD))
+    fila = precios.agg(
+        F.count("*").alias("precios"),
+        F.countDistinct("fecha").alias("dias"),
+        F.countDistinct("ideess").alias("estaciones"),
+        F.countDistinct("carburante").alias("productos"),
+        F.sum(vacio("rotulo").cast("int")).alias("sin_rotulo"),
+        F.sum(vacio("provincia").cast("int")).alias("sin_provincia"),
+        F.sum(vacio("municipio").cast("int")).alias("sin_municipio"),
+        F.sum((F.col("latitud").isNull() | F.col("longitud").isNull()).cast("int")).alias("coordenadas_vacias"),
+        F.sum((F.col("latitud").isNotNull() & F.col("longitud").isNotNull() & fuera_espana).cast("int"))
+         .alias("coordenadas_fuera_de_espana"),
+        F.sum(F.col("precio").isNull().cast("int")).alias("precio_no_numerico"),
+        F.sum((liquido & ~F.col("precio").between(PRECIO_MIN, PRECIO_MAX)).cast("int"))
+         .alias(f"gasolina_gasoleo_fuera_de_{PRECIO_MIN}_{PRECIO_MAX}_eur"),
+    ).first().asDict()
+    duplicados = (precios.groupBy("fecha", "ideess", "carburante").count()
+                  .where("count > 1").agg(F.coalesce(F.sum(F.col("count") - 1), F.lit(0))).first()[0])
+    fila["registros_duplicados"] = int(duplicados)
+
+    # Precios anómalos: muy alejados de la mediana nacional de ese día y producto (venta pública).
+    publicos = precios.where((F.col("tipo_venta") == "P") & liquido)
+    medianas = publicos.groupBy("fecha", "carburante").agg(F.expr("percentile(precio, 0.5)").alias("mediana_dia"))
+    anomalos = (publicos.join(medianas, ["fecha", "carburante"])
+                .withColumn("desviacion", F.col("precio") / F.col("mediana_dia") - 1)
+                .where(F.abs("desviacion") > DESVIACION_MAX))
+    fila[f"anomalos_mas_de_{int(DESVIACION_MAX * 100)}pct_de_la_mediana"] = anomalos.count()
+    muestra = (anomalos.orderBy(F.abs("desviacion").desc(), "fecha", "ideess")
+               .select("fecha", "ideess", "rotulo", "provincia", "carburante", "precio", "mediana_dia", "desviacion")
+               .limit(25).toPandas())
+    tabla = pd.DataFrame({"indicador": list(fila), "valor": list(fila.values())})
+    return tabla, muestra
 
 
 def agregar(precios):
     """Las mismas agregaciones que paso_7/preparar.py. percentile() es exacto e interpola como quantile_cont."""
     datos = precios.where((F.col("tipo_venta") == "P") & F.col("carburante").isin(CARBURANTES))
-    provincias = (datos.groupBy(F.date_format("fecha", "yyyy-MM").alias("mes"), "provincia", "carburante")
+    mes = F.date_format("fecha", "yyyy-MM").alias("mes")
+    provincias = (datos.groupBy(mes, "provincia", "carburante")
                   .agg(F.countDistinct("ideess").alias("estaciones"),
                        F.expr("percentile(precio, 0.5)").alias("mediana"),
                        F.avg("precio").alias("media")))
@@ -60,7 +116,17 @@ def agregar(precios):
                      F.expr("percentile(precio, 0.5)").alias("mediana"),
                      F.expr("percentile(precio, 0.1)").alias("p10"),
                      F.expr("percentile(precio, 0.9)").alias("p90")))
-    return {"provincias": provincias, "nacional": nacional}
+    # Marcas: las 12 con más estaciones de gasolina 95 E5 el último día; el resto se agrupa en OTRAS.
+    ultimo = datos.agg(F.max("fecha")).first()[0]
+    principales = [r.rotulo for r in (
+        datos.where((F.col("fecha") == F.lit(ultimo)) & (F.col("carburante") == "Gasolina 95 E5"))
+        .groupBy("rotulo").count().orderBy(F.desc("count"), "rotulo").limit(MARCAS).collect())]
+    marca = F.when(F.col("rotulo").isin(principales), F.col("rotulo")).otherwise(F.lit("OTRAS")).alias("marca")
+    marcas = (datos.groupBy(mes, marca, "carburante")
+              .agg(F.countDistinct("ideess").alias("estaciones"),
+                   F.expr("percentile(precio, 0.5)").alias("mediana"),
+                   F.avg("precio").alias("media")))
+    return {"provincias": provincias, "nacional": nacional, "marcas": marcas}
 
 
 def tiempo_duckdb():
@@ -81,7 +147,7 @@ def tiempo_duckdb():
 def comparar(nombre, spark_df):
     """Diferencias entre el resultado de Spark y el de DuckDB para la misma tabla."""
     claves = CLAVES[nombre]
-    duck = pd.read_csv(REFERENCIA[nombre], dtype={"provincia": str})
+    duck = pd.read_csv(REFERENCIA[nombre], dtype={"provincia": str, "marca": str})
     if nombre == "nacional":
         spark_df = spark_df.assign(fecha=spark_df.fecha.astype(str))
     unidas = spark_df.merge(duck, on=claves, how="outer", suffixes=("_spark", "_duckdb"), indicator=True)
@@ -103,29 +169,40 @@ def ejecutar():
     try:
         inicio = time.perf_counter()
         precios = leer(spark)
-        total = precios.count()
-        print(f"Spark {spark.version}: {total:,} precios leídos del Parquet".replace(",", "."))
-        tablas = {}
-        tiempos = {}
+        t0 = time.perf_counter()
+        indicadores, anomalos = calidad(precios)
+        tiempo_calidad = time.perf_counter() - t0
+        indicadores.to_csv(BASE / "calidad.csv", index=False)
+        anomalos.to_csv(BASE / "anomalos_muestra.csv", index=False)
+        tablas, tiempos = {}, {}
         for nombre, df in agregar(precios).items():
             t0 = time.perf_counter()
             tablas[nombre] = df.toPandas()
             tiempos[nombre] = time.perf_counter() - t0
             tablas[nombre].to_csv(BASE / f"{nombre}_spark.csv", index=False)
         tiempo_total = time.perf_counter() - inicio
+        version = spark.version
     finally:
         spark.stop()
 
     resumen = pd.DataFrame([comparar(n, t) for n, t in tablas.items()])
     resumen.to_csv(BASE / "comparacion.csv", index=False)
     duck = tiempo_duckdb()
-    pd.DataFrame([{"motor": "spark_provincias", "segundos": tiempos["provincias"]},
-                  {"motor": "spark_total", "segundos": tiempo_total},
-                  {"motor": "duckdb_provincias", "segundos": duck}]).to_csv(BASE / "tiempos.csv", index=False)
+    pd.DataFrame([{"tarea": "spark_calidad", "segundos": tiempo_calidad},
+                  *[{"tarea": f"spark_{n}", "segundos": s} for n, s in tiempos.items()],
+                  {"tarea": "spark_total", "segundos": tiempo_total},
+                  {"tarea": "duckdb_provincias", "segundos": duck}]).to_csv(BASE / "tiempos.csv", index=False)
+
+    print(f"Spark {version}")
+    print("\nCALIDAD DE LOS DATOS")
+    print(indicadores.to_string(index=False))
+    print("\nPRECIOS MÁS ANÓMALOS (muestra)")
+    print(anomalos.head(10).to_string(index=False))
+    print("\nCOMPARACIÓN CON DUCKDB")
     print(resumen.to_string(index=False))
-    print(f"Tiempo Spark (provincias): {tiempos['provincias']:.1f} s · DuckDB (provincias): {duck:.1f} s · "
-          f"Spark total con lectura: {tiempo_total:.1f} s")
-    print("RESULTADO:", "Spark y DuckDB coinciden" if resumen.iguales.all() else "HAY DIFERENCIAS")
+    print("\nTIEMPOS (s)")
+    print(pd.read_csv(BASE / "tiempos.csv").to_string(index=False))
+    print("\nRESULTADO:", "Spark y DuckDB coinciden" if resumen.iguales.all() else "HAY DIFERENCIAS")
 
 
 if __name__ == "__main__":
