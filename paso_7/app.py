@@ -120,6 +120,12 @@ with st.sidebar:
     carburante = st.selectbox("Carburante", opciones, index=opciones.index(G95) if G95 in opciones else 0)
     radio = st.slider("Distancia máxima (km)", 1, 50, 10)
     limite = st.slider("Gasolineras a mostrar", 5, 30, 10)
+    st.divider()
+    st.caption("[Cuadro de mando en Tableau Public](https://public.tableau.com/app/profile/juan.antonio.cabeuzelo.fructuoso/"
+               "viz/GasoPredict-PreciosdecarburantesenEspaa/GasoPredictPreciosdecarburantesenEspaa) · "
+               "[Código en GitHub](https://github.com/zuelo4444/GasoPredict)")
+    st.caption("Fuente: Ministerio para la Transición Ecológica y el Reto Demográfico, datos abiertos. "
+               "Distancias en línea recta.")
 
 buscar, evolucion, fiabilidad = st.tabs(["Buscar gasolinera", "Evolución de precios", "Fiabilidad del modelo"])
 
