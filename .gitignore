@@ -1,0 +1,14 @@
+# Entorno virtual y archivos temporales de Python
+.venv/
+__pycache__/
+*.pyc
+
+# Variables de entorno y contraseñas: nunca se suben
+.env
+*.env
+
+# Archivos del sistema y del editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

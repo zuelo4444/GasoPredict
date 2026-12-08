@@ -1,0 +1,7 @@
+# Dependencias de la aplicación web (app.py). preparar.py usa además paso_6/requirements.txt.
+pandas>=2.2
+numpy>=2.0
+streamlit>=1.40
+altair>=5.0
+folium>=0.18
+streamlit-folium>=0.24

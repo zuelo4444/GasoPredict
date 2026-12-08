@@ -1,0 +1,20 @@
+{
+  "fecha_datos": "2026-12-07",
+  "fecha_objetivo": "2026-12-14",
+  "peso_modelo": 0.0,
+  "mae_prueba_cent": 4.765683990022612,
+  "mae_prueba_hgb_cent": 5.543255783666142,
+  "carburantes": [
+    "Gasoleo A",
+    "Gasoleo B",
+    "Gasoleo Premium",
+    "Gasolina 95 E10",
+    "Gasolina 95 E25",
+    "Gasolina 95 E5",
+    "Gasolina 95 E5 Premium",
+    "Gasolina 95 E85",
+    "Gasolina 98 E10",
+    "Gasolina 98 E5",
+    "Gasolina Renovable"
+  ]
+}
