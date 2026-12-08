@@ -35,7 +35,7 @@ Proyecto final del Curso de Especialización en Inteligencia Artificial y Big Da
 | paso_8/ | Comparación del modelo con y sin cotizaciones del Brent |
 | paso_9/ | Calidad de los datos y agregaciones con Apache Spark (PySpark), contrastadas con DuckDB |
 | paso_10/, historico/ | Recogida diaria automática de precios con GitHub Actions |
-| .github/workflows/ | GitHub Actions: pruebas en cada envío (pruebas.yml), procesamiento con Spark en Linux (spark.yml) y recogida diaria (recogida.yml) |
+| .github/workflows/ | GitHub Actions: pruebas en cada envío (pruebas.yml), procesamiento con Spark en Linux (spark.yml), recogida diaria (recogida.yml) y construcción de la imagen Docker de la aplicación (docker.yml) |
 
 Cada carpeta tiene un LEEME.md con el detalle y las instrucciones para reproducirla.
 

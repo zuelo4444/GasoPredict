@@ -22,10 +22,12 @@ tiempo_real.py comprueba la conexión con la API y deja una copia para la demost
 
 La aplicación se abre en http://localhost:8501.
 
-Con Docker, después de ejecutar preparar.py:
+Con Docker, desde la carpeta GasoPredict:
 
     docker build -f paso_7/Dockerfile -t gasopredict-app .
     docker run --rm -p 8501:8501 gasopredict-app
+
+La imagen parte de python:3.12-slim e incluye la aplicación, sus datos y los resultados de los pasos 6, 8 y 9 que muestran las pestañas «Fiabilidad del modelo» y «Cómo funciona». El archivo .dockerignore de la raíz excluye el entorno virtual, el historial de Git y el Parquet del histórico, que la aplicación no necesita. El flujo .github/workflows/docker.yml construye la imagen en GitHub Actions, arranca el contenedor y comprueba que la aplicación responde. Se ejecuta en cada envío que modifica paso_7.
 
 ## Archivos generados
 
