@@ -1,0 +1,4 @@
+tabla,filas_spark,filas_duckdb,solo_spark,solo_duckdb,max_dif_estaciones,max_dif_mediana,max_dif_media,iguales,max_dif_p10,max_dif_p90
+provincias,2600,2600,0,0,0.0,2.220446049250313e-16,6.639133687258436e-14,True,,
+nacional,1456,1456,0,0,0.0,2.220446049250313e-16,,True,4.440892098500626e-16,4.440892098500626e-16
+marcas,650,650,0,0,0.0,2.220446049250313e-16,1.694200335577989e-13,True,,

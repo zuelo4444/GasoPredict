@@ -16,7 +16,10 @@ from tiempo_real import descargar, guardar, leer_copia
 
 BASE = Path(__file__).resolve().parent
 DATOS = BASE / "datos"
-PASO_6 = BASE.parent / "paso_6"
+RAIZ = BASE.parent
+PASO_6 = RAIZ / "paso_6"
+PASO_8 = RAIZ / "paso_8"
+PASO_9 = RAIZ / "paso_9"
 G95 = "Gasolina 95 E5"
 
 st.set_page_config(page_title="GasoPredict", page_icon="⛽", layout="wide")
@@ -53,6 +56,44 @@ def precios_actuales():
             return tabla, publicado, f"La API no respondió ({error}). Se muestra la última copia descargada."
         return None, None, f"La API no respondió ({error}) y no hay copia guardada."
 
+
+def leer_csv(ruta):
+    """Lee un CSV de resultados; devuelve None si no existe, para que la aplicación siga funcionando."""
+    return pd.read_csv(ruta) if ruta.exists() else None
+
+
+DIAGRAMA = """
+digraph {
+  rankdir=LR; bgcolor="transparent";
+  node [shape=box, style="rounded,filled", fillcolor="#eef4fb", color="#5b8cc8", fontname="Helvetica", fontsize=11];
+  edge [color="#7a8a9a"];
+  api [label="API del Ministerio\nprecios de cada día"];
+  recogida [label="Recogida diaria automática\nGitHub Actions + historico.py"];
+  pg [label="PostgreSQL (Docker)\n30,2 M precios"];
+  parquet [label="Parquet mensual\n2 años"];
+  spark [label="Apache Spark\ncalidad y agregados"];
+  duck [label="DuckDB\npreparación de datos"];
+  brent [label="Brent y euro/dólar\n(FRED)"];
+  modelos [label="Previsión a 7 días\nreferencia, HGB, HGB + Brent"];
+  vivo [label="API en tiempo real"];
+  app [label="Streamlit + Folium\nesta aplicación", fillcolor="#dff0e0", color="#4c9a52"];
+  tableau [label="Tableau Public\ncuadro de mando", fillcolor="#dff0e0", color="#4c9a52"];
+  api -> recogida -> pg -> parquet;
+  parquet -> spark; parquet -> duck; parquet -> modelos; brent -> modelos;
+  duck -> app; duck -> tableau; modelos -> app; vivo -> app;
+}
+"""
+
+CALIDAD = {
+    "precios": "Precios (fecha, estación y producto)", "dias": "Días con datos",
+    "estaciones": "Estaciones distintas", "productos": "Productos distintos",
+    "sin_rotulo": "Registros sin rótulo", "sin_provincia": "Registros sin provincia",
+    "sin_municipio": "Registros sin municipio", "coordenadas_vacias": "Registros sin coordenadas",
+    "coordenadas_fuera_de_espana": "Coordenadas fuera de España", "precio_no_numerico": "Precios no numéricos",
+    "gasolina_gasoleo_fuera_de_0.5_3.0_eur": "Gasolinas y gasóleos fuera de 0,50–3,00 €/l",
+    "registros_duplicados": "Registros duplicados",
+    "anomalos_mas_de_30pct_de_la_mediana": "Precios a más de un 30 % de la mediana del día",
+}
 
 MESES = {"2026-09": "Septiembre", "2026-10": "Octubre", "2026-11": "Noviembre", "2026-12": "1-7 diciembre"}
 
@@ -127,7 +168,8 @@ with st.sidebar:
     st.caption("Fuente: Ministerio para la Transición Ecológica y el Reto Demográfico, datos abiertos. "
                "Distancias en línea recta.")
 
-buscar, evolucion, fiabilidad = st.tabs(["Buscar gasolinera", "Evolución de precios", "Fiabilidad del modelo"])
+buscar, evolucion, fiabilidad, proceso = st.tabs(
+    ["Buscar gasolinera", "Evolución de precios", "Fiabilidad del modelo", "Cómo funciona"])
 
 # ---------- Pestaña 1: mapa, tabla y recomendación ----------
 with buscar:
@@ -205,26 +247,91 @@ with evolucion:
 
 # ---------- Pestaña 3: fiabilidad ----------
 with fiabilidad:
-    resumen = pd.read_csv(PASO_6 / "resumen.csv").set_index("metodo")
-    mensual = pd.read_csv(PASO_6 / "mensual.csv")
+    # El paso 8 repite el experimento del paso 6 con y sin Brent; si no está, se usa el paso 6.
+    resumen = leer_csv(PASO_8 / "resumen.csv")
+    mensual = leer_csv(PASO_8 / "mensual.csv")
+    if resumen is not None and mensual is not None:
+        nombres = {"referencia": "Último precio conocido", "hgb_sin_brent": "HistGradientBoosting",
+                   "hgb_con_brent": "HistGradientBoosting + Brent",
+                   "estrategia_elegida": "Mitad de la corrección con Brent (elegida en validación)"}
+    else:
+        resumen, mensual = pd.read_csv(PASO_6 / "resumen.csv"), pd.read_csv(PASO_6 / "mensual.csv")
+        nombres = {"referencia": "Último precio conocido", "hgb_puro": "HistGradientBoosting",
+                   "estrategia_elegida": "Estrategia elegida"}
+    resumen = resumen.set_index("metodo")
     pares = f"{int(resumen.loc['referencia', 'pares']):,}".replace(",", ".")
-    st.markdown(f"La previsión se evaluó sobre **{pares}** pares estación-fecha entre el 8 de septiembre "
-                "y el 7 de diciembre de 2026, sin usar información futura.")
-    nombres = {"referencia": "Último precio conocido", "hgb_puro": "HistGradientBoosting",
-               "estrategia_elegida": "Estrategia elegida"}
-    tabla = resumen.loc[list(nombres), ["mae", "rmse", "sesgo"]].rename(index=nombres).map(num)
+    st.markdown(f"Cada método se evaluó sobre los mismos **{pares}** pares estación-fecha, con fechas objetivo "
+                "del 8 de septiembre al 7 de diciembre de 2026 y sin usar información futura.")
+    metodos = [m for m in nombres if m in resumen.index]
+    tabla = resumen.loc[metodos, ["mae", "rmse", "sesgo"]].rename(index=nombres).map(num)
     tabla.index.name = "Método"
     st.dataframe(tabla.rename(columns={"mae": "MAE (cént./l)", "rmse": "RMSE (cént./l)", "sesgo": "Sesgo (cént./l)"}))
-    # La estrategia elegida coincide con la referencia (peso 0), así que se comparan solo las dos primeras.
-    barras = mensual[mensual.metodo.isin(["referencia", "hgb_puro"])].assign(
+
+    st.subheader("Error por mes")
+    barras = mensual[mensual.metodo.isin(metodos[:3])].assign(
         metodo=lambda d: d.metodo.map(nombres), mes=lambda d: d.grupo.map(MESES))
     st.altair_chart(alt.Chart(barras).mark_bar().encode(
         x=alt.X("mes:N", title="Mes objetivo", sort=list(MESES.values()), axis=alt.Axis(labelAngle=0)),
-        xOffset=alt.XOffset("metodo:N"),
+        xOffset=alt.XOffset("metodo:N", sort=[nombres[m] for m in metodos[:3]]),
         y=alt.Y("mae:Q", title="MAE (cént./l)"),
-        color=alt.Color("metodo:N", title=None, legend=alt.Legend(orient="bottom")),
+        color=alt.Color("metodo:N", title=None, sort=[nombres[m] for m in metodos[:3]],
+                        legend=alt.Legend(orient="bottom")),
         tooltip=[alt.Tooltip("metodo:N", title="Método"), alt.Tooltip("mae:Q", title="MAE", format=".2f")],
     ))
-    if meta["peso_modelo"] == 0:
+    if "hgb_con_brent" in resumen.index:
+        st.info("Añadir el precio del Brent reduce el error del modelo, pero ninguna variante supera al último "
+                "precio conocido en el conjunto de la prueba: los modelos aciertan más en septiembre y octubre y "
+                "fallan cuando el mercado cambia de tendencia en noviembre y diciembre. Por eso la previsión "
+                "de la aplicación usa el último precio conocido.")
+    elif meta["peso_modelo"] == 0:
         st.info("En validación, corregir el último precio con el modelo empeoró el error. "
                 "Por eso la previsión operativa mantiene el último precio conocido.")
+
+# ---------- Pestaña 4: cómo funciona ----------
+with proceso:
+    st.subheader("Del dato oficial a esta aplicación")
+    st.graphviz_chart(DIAGRAMA)
+
+    calidad = leer_csv(PASO_9 / "calidad.csv")
+    valores = dict(zip(calidad.indicador, calidad.valor)) if calidad is not None else {}
+    recogidos = sorted(p.name.removesuffix(".csv.gz") for p in (RAIZ / "historico").glob("*.csv.gz"))
+    c1, c2, c3, c4 = st.columns(4)
+    if valores:
+        c1.metric("Días de histórico", num(valores["dias"], 0))
+        c2.metric("Precios analizados", num(valores["precios"], 0))
+        c3.metric("Estaciones", num(valores["estaciones"], 0))
+    if recogidos:
+        ultimo = pd.Timestamp(recogidos[-1])
+        c4.metric("Última recogida automática", f"{ultimo:%d/%m/%Y}", f"{len(recogidos)} {'día recogido' if len(recogidos) == 1 else 'días recogidos'}",
+                  delta_color="off")
+    st.caption("Cada mañana GitHub Actions descarga los precios del día anterior de la API del Ministerio y los "
+               "guarda en el repositorio (carpeta historico/), listos para cargarlos en PostgreSQL.")
+
+    st.subheader("Calidad de los datos (Apache Spark)")
+    if calidad is None:
+        st.caption("Los resultados de Spark no están disponibles.")
+    else:
+        tabla = calidad.assign(indicador=calidad.indicador.map(CALIDAD).fillna(calidad.indicador),
+                               valor=calidad.valor.map(lambda v: num(v, 0)))
+        st.dataframe(tabla.rename(columns={"indicador": "Indicador", "valor": "Valor"}).set_index("Indicador"))
+        st.caption("Los precios alejados de la mediana no son necesariamente errores: los mayores son de gasóleo B, "
+                   "un carburante agrícola con pocas estaciones.")
+
+    comparacion = leer_csv(PASO_9 / "comparacion.csv")
+    tiempos = leer_csv(PASO_9 / "tiempos.csv")
+    if comparacion is not None:
+        st.subheader("Spark frente a DuckDB")
+        tablas = {"provincias": "Provincias por mes", "nacional": "Nacional por día", "marcas": "Marcas por mes"}
+        vista = pd.DataFrame({
+            "Tabla": comparacion.tabla.map(tablas),
+            "Filas (Spark / DuckDB)": [f"{num(a, 0)} / {num(b, 0)}"
+                                       for a, b in zip(comparacion.filas_spark, comparacion.filas_duckdb)],
+            "Diferencia máxima en la mediana (€/l)": comparacion.max_dif_mediana.map(lambda v: f"{v:.1e}"),
+            "¿Iguales?": comparacion.iguales.map({True: "Sí", False: "No"}),
+        }).set_index("Tabla")
+        st.dataframe(vista)
+        if tiempos is not None:
+            t = dict(zip(tiempos.tarea, tiempos.segundos))
+            st.caption(f"Agregación por provincias: Spark {num(t['spark_provincias'], 1)} s, "
+                       f"DuckDB {num(t['duckdb_provincias'], 1)} s. Con 30 millones de filas en una sola máquina, "
+                       "DuckDB es más rápido; Spark permitiría repartir el trabajo en un clúster si los datos crecen.")
