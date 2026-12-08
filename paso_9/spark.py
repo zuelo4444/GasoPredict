@@ -45,7 +45,10 @@ LONGITUD = (-18.5, 4.5)
 
 def sesion():
     return (SparkSession.builder.master("local[2]").appName("GasoPredict")
-            .config("spark.driver.memory", "2g")
+            .config("spark.driver.memory", "4g")
+            # Sin «broadcast join»: el cruce de cada precio con la mediana de su día se hace
+            # ordenando ambas tablas (sort-merge join), que necesita menos memoria.
+            .config("spark.sql.autoBroadcastJoinThreshold", "-1")
             .config("spark.sql.session.timeZone", "UTC")
             .config("spark.ui.enabled", "false")
             .getOrCreate())

@@ -18,7 +18,7 @@ Se usan la gasolina 95 E5 y el gasóleo A de venta pública. La mediana se calcu
 
 En Windows, Spark necesita los binarios nativos de Hadoop (winutils.exe y hadoop.dll) para acceder a archivos locales. Sin ellos falla con UnsatisfiedLinkError en NativeIO$Windows.access0. Para no instalar binarios de terceros sin versión oficial, el proceso se ejecuta en Linux con GitHub Actions (.github/workflows/spark.yml). El flujo instala Java 17 (Temurin), Python 3.12, PySpark, DuckDB y pandas. Después ejecuta spark.py sobre el Parquet del repositorio y guarda los CSV como artefacto descargable. Se lanza en cada envío que modifica paso_9 o el propio flujo, y también a mano desde la pestaña Actions («Run workflow»).
 
-Spark se ejecuta en modo local con dos núcleos (local[2]) y 2 GB de memoria para el driver.
+Spark se ejecuta en modo local con dos núcleos (local[2]) y 4 GB de memoria para el driver. Se desactiva el «broadcast join» (spark.sql.autoBroadcastJoinThreshold = -1): con 2 GB y el cruce por defecto, la detección de precios anómalos se quedaba sin memoria.
 
 ## Resultados
 
