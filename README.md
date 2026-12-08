@@ -19,6 +19,7 @@ Proyecto final del Curso de Especialización en Inteligencia Artificial y Big Da
 - **Histórico:** 730 días, del 8 de diciembre de 2024 al 7 de diciembre de 2026. Hay datos oficiales en 728 días; los dos restantes corresponden a una parada técnica documentada por el Ministerio. Son 30.207.766 precios de 11.951 estaciones.
 - **Prueba de la previsión:** 988.827 pares estación-fecha, con fechas objetivo del 8 de septiembre al 7 de diciembre de 2026.
 - **Errores en céntimos por litro (MAE):** último precio conocido 4,77; HistGradientBoosting 5,54; HistGradientBoosting con Brent 5,31. La aplicación usa el último precio conocido, que tuvo el menor error.
+- **Spark:** PySpark procesa los 30 millones de precios y obtiene las mismas agregaciones que DuckDB (diferencias menores de 10⁻¹³ €/l).
 - **Aplicación:** precios en tiempo real de unas 11.400 gasolineras, renovados cada 30 minutos.
 
 ## Estructura
@@ -32,7 +33,8 @@ Proyecto final del Curso de Especialización en Inteligencia Artificial y Big Da
 | paso_6/ | Modelo HistGradientBoosting, validación temporal y comparación con la referencia |
 | paso_7/ | Aplicación Streamlit + Folium, preparación de datos, CSV para Tableau y pruebas |
 | paso_8/ | Comparación del modelo con y sin cotizaciones del Brent |
-| .github/workflows/pruebas.yml | Integración continua: GitHub Actions ejecuta las pruebas en cada envío |
+| paso_9/ | Las mismas agregaciones con Apache Spark (PySpark), contrastadas con DuckDB |
+| .github/workflows/ | GitHub Actions: pruebas en cada envío (pruebas.yml) y procesamiento con Spark en Linux (spark.yml) |
 
 Cada carpeta tiene un LEEME.md con el detalle y las instrucciones para reproducirla.
 
