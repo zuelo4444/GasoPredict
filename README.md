@@ -1,5 +1,7 @@
 # GasoPredict
 
+[![Pruebas](https://github.com/zuelo4444/GasoPredict/actions/workflows/pruebas.yml/badge.svg)](https://github.com/zuelo4444/GasoPredict/actions/workflows/pruebas.yml)
+
 Buscador de las gasolineras más baratas cercanas y previsión del precio de la gasolina 95 E5 a siete días, con datos oficiales del Ministerio para la Transición Ecológica y el Reto Demográfico.
 
 Proyecto final del Curso de Especialización en Inteligencia Artificial y Big Data (Ilerna Online, convocatoria 1S2627). Autor: Juan Antonio Cabezuelo Fructuoso.
@@ -30,6 +32,7 @@ Proyecto final del Curso de Especialización en Inteligencia Artificial y Big Da
 | paso_6/ | Modelo HistGradientBoosting, validación temporal y comparación con la referencia |
 | paso_7/ | Aplicación Streamlit + Folium, preparación de datos, CSV para Tableau y pruebas |
 | paso_8/ | Comparación del modelo con y sin cotizaciones del Brent |
+| .github/workflows/pruebas.yml | Integración continua: GitHub Actions ejecuta las pruebas en cada envío |
 
 Cada carpeta tiene un LEEME.md con el detalle y las instrucciones para reproducirla.
 

@@ -1,0 +1,31 @@
+# Ejecuta las pruebas de la aplicación en cada envío a GitHub y en cada pull request.
+name: Pruebas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: paso_7/requirements.txt
+
+      - name: Instalar dependencias
+        run: python -m pip install -r paso_7/requirements.txt
+
+      - name: Ejecutar las pruebas de caja negra
+        run: python -m unittest discover paso_7 -v
+
+      - name: Comprobar que los scripts no tienen errores de sintaxis
+        run: python -m py_compile paso_7/*.py paso_8/brent.py
