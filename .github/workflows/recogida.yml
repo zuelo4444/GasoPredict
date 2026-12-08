@@ -1,0 +1,64 @@
+# Recogida diaria automática: descarga los precios del día anterior desde la API del Ministerio
+# con historico.py y los guarda en historico/AAAA-MM-DD.csv.gz dentro del repositorio.
+# Después, cargar_postgres.py los carga en PostgreSQL (ver paso_10/LEEME.md).
+name: Recogida diaria
+
+on:
+  schedule:
+    # 06:17 UTC (07:17 en Madrid en invierno). El segundo intento recoge el día si a esa hora
+    # el Ministerio aún no lo había publicado; si ya existe, historico.py lo salta.
+    - cron: "17 6 * * *"
+    - cron: "17 12 * * *"
+  workflow_dispatch:
+    inputs:
+      inicio:
+        description: "Primer día a descargar (AAAA-MM-DD). Vacío = ayer"
+        required: false
+      fin:
+        description: "Último día a descargar (AAAA-MM-DD). Vacío = igual que el primero"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: recogida-diaria
+  cancel-in-progress: false
+
+jobs:
+  recogida:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Descargar los precios del Ministerio
+        env:
+          INICIO: ${{ github.event.inputs.inicio }}
+          FIN: ${{ github.event.inputs.fin }}
+        run: |
+          INICIO="${INICIO:-$(TZ=Europe/Madrid date -d yesterday +%F)}"
+          FIN="${FIN:-$INICIO}"
+          echo "Días: $INICIO a $FIN"
+          # Si el Ministerio aún no ha publicado el día, se avisa y se reintenta en la siguiente ejecución.
+          python historico.py "$INICIO" "$FIN" --salida historico \
+            || echo "::warning::No se pudieron descargar todos los días; se reintentará en la próxima ejecución."
+
+      - name: Guardar los archivos nuevos en el repositorio
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add historico
+          if git diff --cached --quiet; then
+            echo "No hay días nuevos."
+          else
+            git commit -m "Recogida diaria de precios: $(git diff --cached --name-only | xargs -n1 basename | sed 's/.csv.gz//' | paste -sd ' ')"
+            git pull --rebase
+            git push
+          fi

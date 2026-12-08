@@ -34,7 +34,8 @@ Proyecto final del Curso de Especialización en Inteligencia Artificial y Big Da
 | paso_7/ | Aplicación Streamlit + Folium, preparación de datos, CSV para Tableau y pruebas |
 | paso_8/ | Comparación del modelo con y sin cotizaciones del Brent |
 | paso_9/ | Las mismas agregaciones con Apache Spark (PySpark), contrastadas con DuckDB |
-| .github/workflows/ | GitHub Actions: pruebas en cada envío (pruebas.yml) y procesamiento con Spark en Linux (spark.yml) |
+| paso_10/, historico/ | Recogida diaria automática de precios con GitHub Actions |
+| .github/workflows/ | GitHub Actions: pruebas en cada envío (pruebas.yml), procesamiento con Spark en Linux (spark.yml) y recogida diaria (recogida.yml) |
 
 Cada carpeta tiene un LEEME.md con el detalle y las instrucciones para reproducirla.
 
