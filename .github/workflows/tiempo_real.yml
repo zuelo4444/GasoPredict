@@ -29,7 +29,7 @@ jobs:
       - name: Descargar precios y guardar la copia
         run: |
           cd paso_7
-          python -c "import tiempo_real as t; tabla, publicado = t.descargar(); t.guardar(tabla, publicado); print(len(tabla), 'precios publicados el', publicado)"
+          python -c "import tiempo_real as t; tabla, publicado = t.descargar(timeout=240); t.guardar(tabla, publicado); print(len(tabla), 'precios publicados el', publicado)"
 
       - name: Subir la copia al repositorio
         run: |
