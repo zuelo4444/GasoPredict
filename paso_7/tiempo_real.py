@@ -58,7 +58,7 @@ def convertir(documento):
     return tabla, publicado
 
 
-def descargar(timeout=120):
+def descargar(timeout=30):
     peticion = Request(API, headers={"Accept": "application/json"})
     with urlopen(peticion, timeout=timeout) as respuesta:
         return convertir(json.loads(respuesta.read().decode("utf-8-sig")))
